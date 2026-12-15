@@ -1,0 +1,89 @@
+---
+import {buildSync} from 'esbuild';
+import {readFileSync} from 'node:fs';
+import {chapters,groups,renderChapter} from '../guide';
+import {version} from '../../package.json';
+const release = 'v' + version.replace(/\.0$/, '');
+const css=readFileSync('src/style.css','utf8');
+const script=buildSync({entryPoints:['src/app.ts'],bundle:true,write:false,minify:true,target:'es2021',format:'iife'}).outputFiles[0].text;
+const repo=process.env.GITHUB_REPOSITORY || '';
+const url=process.env.PAGE_URL?.replace(/\/$/,'');
+const tools=[['build','sliders-horizontal','建角与加点','属性、植入体和 25 个 Perk'],['save','git-fork','存档路线图','23 组关键存档点'],['crew','users','同伴手册','招募条件与个人任务'],['lib','book-open','技能书','按技能查找 81 处点位'],['all','trophy','成就追踪','本篇、DLC 与 GRA'],['refs','library','资料与反馈','来源、适用范围与勘误']];
+const stats=[['task','list-checks','任务步骤',172,'start'],['ach','trophy','成就',74,'all'],['book','book-open','技能书',81,'lib'],['crew','users','同伴',8,'crew']] as const;
+const title='Mojave Companion · 莫哈维旅行手册';
+const desc='《辐射：新维加斯》中文互动攻略。按地区跟进任务、同伴和技能书，记录分支存档，追踪 75 项 Steam 成就。';
+---
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>{title}</title><meta name="description" content={desc}/><meta name="theme-color" content="#12120f"/>
+<meta property="og:title" content={title}/><meta property="og:description" content={desc}/><meta property="og:type" content="website"/>
+{url && <><meta property="og:image" content={url+'/cover.png'}/><link rel="canonical" href={url+'/'}/></>}
+<link rel="icon" href="./icon.svg"/><link rel="preload" href="./mojave.webp" as="image"/><link rel="apple-touch-icon" href="./icon-192.png"/><link rel="manifest" href="./manifest.webmanifest"/>
+<style is:inline set:html={css}></style>
+</head>
+<body>
+<header><div class="wrap bar">
+<button class="icon" id="menu" aria-label="打开目录"><i data-lucide="menu"></i></button>
+<a class="brand" href="#home"><img src="./icon.svg" width="40" height="40" alt=""/><span>Mojave <b>Companion</b></span></a>
+<nav><a href="#home">首页</a><a href="#root" id="read">攻略</a><a href="#all">成就</a><a href="#save">存档</a></nav>
+<button id="search" aria-label="搜索攻略"><i data-lucide="search"></i><span>搜索任务、地点、Perk</span><kbd>/</kbd></button>
+<button class="icon" id="prefs" title="外观与阅读设置" aria-label="外观与阅读设置"><i data-lucide="settings-2"></i></button>
+<button id="profile" aria-label="角色与进度管理"><i data-lucide="circle-user-round"></i><span id="user"></span><i data-lucide="chevron-down"></i></button>
+</div></header>
+<div class="wrap" id="error" role="alert" hidden>当前浏览器无法保存记录。离开前请到角色菜单导出进度。</div>
+<main class="wrap">
+<div id="home">
+<div class="cover"><div class="sight" aria-hidden="true"></div><div class="intro">
+<div class="eyebrow"><i data-lucide="star"></i> FALLOUT: NEW VEGAS <span></span></div>
+<h1>莫哈维旅行手册</h1>
+<p><span>从善泉出发，走遍废土，</span><span>亲手决定四个结局。</span></p>
+<div class="actions"><a class="btn primary" id="resume" href="#root"><i data-lucide="compass"></i><span>开始探索</span><i data-lucide="arrow-right"></i></a><a class="btn ghost" href="#build"><i data-lucide="sliders-horizontal"></i>开局加点</a></div>
+</div></div>
+<div id="meters">{stats.map(([id,icon,label,count,target])=><a href={'#'+target} data-stat={id}><i data-lucide={icon}></i><div><span>{label}</span><b>0</b><small> / {count}</small></div><progress max={count} value="0" aria-label={label}></progress></a>)}</div>
+<div class="homegrid"><div>
+<div class="heading"><h2><i data-lucide="route"></i>探索路线</h2><button id="next">下一项待办 <i data-lucide="arrow-right"></i></button></div>
+<div class="panel routes">{groups.slice(0,4).map(([name,start,end],i)=><details open={i===0}>
+<summary><em>0{i+1}</em><strong>{name}</strong><small>{end-start} 章</small><i data-lucide="chevron-down"></i></summary>
+{chapters.slice(start,end).map(c=><a href={'#'+c.id}><b>{c.num.slice(0,2)}</b><span>{c.name}</span><small data-counter={c.id}></small><i data-lucide="chevron-right"></i></a>)}
+</details>)}</div>
+<div class="heading"><h2><i data-lucide="bookmark"></i>分项速查</h2></div>
+<div class="quick">{chapters.slice(25,34).map(c=><a href={'#'+c.id}>{c.name}</a>)}</div>
+</div>
+<div><div class="heading"><h2><i data-lucide="backpack"></i>随身工具</h2><button id="manage">管理进度</button></div>
+<div class="panel tools">{tools.map(([id,icon,name,note])=><a href={'#'+id}><span><i data-lucide={icon}></i></span><div><b>{name}</b><small>{note}</small></div><i data-lucide="chevron-right"></i></a>)}</div>
+</div></div></div>
+<div id="reader" hidden>
+<div id="veil" hidden></div><aside><div class="heading"><h2><i data-lucide="list"></i>手册目录</h2><small>DATA / 36</small><button class="icon" id="closemenu" aria-label="关闭目录"><i data-lucide="x"></i></button></div>
+{groups.map(([name,start,end])=><div><h4>{name}</h4>{chapters.slice(start,end).map(c=><a href={'#'+c.id}><em>{c.num.match(/^\d+/)?.[0]||'·'}</em>{c.name}</a>)}</div>)}</aside>
+<article>
+<div class="readerbar"><button id="toc"><i data-lucide="list"></i>目录</button><a href="#home">首页</a><span>/</span><span id="crumb"></span><button id="copy" title="复制本章链接"><i data-lucide="link"></i>分享</button><button id="hideplot"><i data-lucide="eye-off"></i><span>防剧透</span></button></div>
+{chapters.map((c,i)=><section id={c.id} data-name={c.name} hidden>
+<div class="dossier"><div class="eyebrow"><span></span>{c.num}</div><h1>{c.name}</h1><div class="chapterIntro">{c.title}</div></div>
+{c.id==='root' && <div class="goal" id="modeHint"></div>}
+{c.id==='save' && <div class="tree"><a href="#slot1">G · 善泉</a><span>↓</span><a href="#slot11">S · 大道入口</a><span>↓</span><a href="#slot12">A · 两封邀请</a><span>↓</span><a class="shared" href="#slot20">B · 最后公共档</a><div>{[['yes','独立','F-Y'],['house','豪斯','F-H'],['legion','军团','F-L'],['ncr','NCR','F-N']].map(([key,name,save])=><a href={'#'+key}>{name}<small>{save}</small></a>)}</div></div>}
+{c.id==='refs' && <div class="goal">非官方玩家手册 · {release}　<a data-feedback href={repo?'https://github.com/'+repo+'/issues/new/choose':'#report'}>提交勘误 ↗</a><p id="report">若站点未绑定 GitHub 仓库，可在发布页评论区提供章节与任务名。</p></div>}
+<div class="body" set:html={renderChapter(c)}></div>
+<div class="pager">{[i-1,i+1].map(n=>chapters[n]?<a href={'#'+chapters[n].id}><small>{n<i?'← 上一章':'下一章 →'}</small>{chapters[n].name}</a>:<a href="#home">回首页</a>)}</div>
+</section>)}
+</article></div>
+<noscript>互动手册需要启用 JavaScript。</noscript>
+</main>
+<footer class="wrap"><span>MOJAVE COMPANION　/　{release}</span><span>非官方玩家攻略 · 进度仅存于本机</span><a href="#refs">资料与反馈 ↗</a></footer>
+<dialog id="lookup"><form method="dialog"><b>搜索手册</b><button aria-label="关闭"><i data-lucide="x"></i></button></form>
+<input id="find" type="search" aria-label="关键词" placeholder="搜中英文任务、地点或 Perk…" autocomplete="off"/><div id="hits"></div></dialog>
+<dialog id="preferences"><form method="dialog"><b>阅读设置</b><button aria-label="关闭"><i data-lucide="x"></i></button></form>
+<h4>配色</h4><div class="tabs">{[['amber','废土琥珀'],['green','终端绿'],['day','旧纸张']].map(([k,v])=><button data-theme={k}>{v}</button>)}</div>
+<label class="check"><input type="checkbox" id="spoilers"/>防剧透阅读</label>
+<p>折叠剧情说明和任务细节。章节名、任务名、存档提醒与成就名仍可能透露剧情。</p>
+<label class="check"><input type="checkbox" id="large"/>增大攻略字号</label><p id="offline">在线阅读 · 首次加载完成后可离线使用</p><button id="print">打印当前章节</button></dialog>
+<dialog id="profiles"><form method="dialog"><b>角色与进度</b><button aria-label="关闭"><i data-lucide="x"></i></button></form>
+<label>当前角色<select id="choose"></select></label><div class="line"><input id="rename" maxlength="24" aria-label="角色名"/><button id="change">改名</button><button id="create">新建</button></div>
+<h4>本周目成就目标</h4><div class="tabs"><button data-mode="normal">普通 · 74 项</button><button data-mode="hard">含硬核 · 75 项</button></div>
+<p>此项只切换统计口径。硬核成就需要从开局到通关保持硬核开启。</p>
+<div class="line"><button id="backup">导出当前角色</button><button id="importBtn">导入为新角色</button><input type="file" id="file" accept=".json" hidden/></div>
+<p>进度保存在当前浏览器，不读取游戏或 Steam。换设备或清缓存前请导出 JSON。支持旧版 Mojave Explorer 进度。</p>
+<button id="remove">删除当前角色</button></dialog>
+<div id="toast" role="status" hidden></div>
+<script is:inline set:html={script}></script>
+</body></html>
